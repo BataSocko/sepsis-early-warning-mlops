@@ -31,7 +31,7 @@ An end-to-end, production-ready **Machine Learning & MLOps system** for early de
 7. **Automated Testing & CI/CD (`tests/`, `.github/workflows/ci.yml`):** Automated **Ruff** linting and **Pytest** suites verifying API contracts and proving zero future-to-past data leakage.
 8. **Containerization (`Dockerfile`, `docker-compose.yml`):** One-command multi-service deployment for both FastAPI and Streamlit.
 
----
+--------------
 
 ## 🚀 Quickstart (Local & Docker)
 
