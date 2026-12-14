@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+mlruns/
+data/raw/*.psv
+.pytest_cache/
+.ruff_cache/
+.vscode/
+data/raw

@@ -1,0 +1,16 @@
+services: 
+  api: 
+    build: . 
+    container_name: sepsis-api 
+    ports: 
+      - "8000:8000" 
+
+  streamlit: 
+    build: . 
+    container_name: sepsis-streamlit 
+    command: streamlit run app/streamlit_app.py --server.port 8501 --server.address 0.0.0.0 
+    ports: 
+      - "8501:8501" 
+    depends_on: 
+      - api
+
