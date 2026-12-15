@@ -29,7 +29,6 @@ st.set_page_config(
 
 @st.cache_resource
 def load_artifacts():
-    """Učitava ili trenira model ako se aplikacija prvi put pokreće."""
     ensure_data_available()
     if not MODEL_PATH.exists() or not FEATURES_PATH.exists():
         with st.spinner("Training LightGBM Sepsis model on clinical .psv data..."):
@@ -42,7 +41,6 @@ def load_artifacts():
 
 
 def plot_shap_bar(explainer, x_row: pd.DataFrame, title: str):
-    """Crta interaktivni horizontalni SHAP grafikon koji objašnjava odluku modela."""
     shap_vals = explainer.shap_values(x_row)
     vals = shap_vals[1][0] if isinstance(shap_vals, list) else shap_vals[0]
 
