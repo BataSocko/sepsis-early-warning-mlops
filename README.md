@@ -2,14 +2,9 @@
 
 # 🏥 Sepsis Early Warning System (MLOps)
 
-🔴 **Live Demo (Streamlit App):** [Test the Live App](https://github.com/BataSocko/sepsis-early-warning-mlops)  
-💻 **GitHub Repository:** [View Source Code](https://https://github.com/BataSocko/sepsis-early-warning-mlops)
+🔴 **Live Demo (Streamlit App):** [Test the Live App](https://g5ybnbb8esyqzoe7jrwwcs.streamlit.app/)
+💻 **GitHub Repository:** [View Source Code](github.com/BataSocko/sepsis-early-warning-mlops)
 
-
-[![CI Pipeline](https://github.com)](https://github.com)
-[![Python 3.12](https://shields.io)](https://python.org)
-[![FastAPI](https://shields.io)](https://tiangolo.com)
-[![Streamlit](https://shields.io)](https://streamlit.io)
 
 An end-to-end, production-ready **Machine Learning & MLOps system** for early detection of sepsis in Intensive Care Unit (ICU) patients, modeled after the **PhysioNet Computing in Cardiology Challenge 2019** (`.psv` time-series clinical records).
 
