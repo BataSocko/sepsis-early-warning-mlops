@@ -4,7 +4,8 @@
 # 🏥 Sepsis Early Warning System (MLOps)
 
 ## Live Demo
-🔴 ![App Demo](assets/demo.gif)
+🔴 🚀 **[Live Demo (Streamlit App)](assets/demo.gif)**
+
 
 🔴 **Streamlit App:** [Test the App](https://g5ybnbb8esyqzoe7jrwwcs.streamlit.app/)
 💻 **GitHub Repository:** [View Source Code](https://github.com/BataSocko/sepsis-early-warning-mlops)
