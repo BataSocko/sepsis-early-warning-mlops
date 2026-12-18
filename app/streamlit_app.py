@@ -20,6 +20,8 @@ from src.data_loader import ensure_data_available  # noqa: E402
 from src.features import build_features  # noqa: E402
 from src.train import train_pipeline  # noqa: E402
 
+SAMPLE_DIR = ROOT_DIR / "data" / "sample_for_streamlit"
+
 st.set_page_config(
     page_title="Sepsis Early Warning AI | MLOps Portfolio",
     page_icon="🩺",
@@ -33,7 +35,6 @@ def load_artifacts():
     if not MODEL_PATH.exists() or not FEATURES_PATH.exists():
         with st.spinner("Training LightGBM Sepsis model on clinical .psv data..."):
             train_pipeline()
-
     model = joblib.load(MODEL_PATH)
     feature_names = joblib.load(FEATURES_PATH)
     explainer = shap.TreeExplainer(model)
@@ -43,7 +44,6 @@ def load_artifacts():
 def plot_shap_bar(explainer, x_row: pd.DataFrame, title: str):
     shap_vals = explainer.shap_values(x_row)
     vals = shap_vals[1][0] if isinstance(shap_vals, list) else shap_vals[0]
-
     shap_df = pd.DataFrame(
         {
             "Feature": x_row.columns,
@@ -58,7 +58,6 @@ def plot_shap_bar(explainer, x_row: pd.DataFrame, title: str):
         "Increases Sepsis Risk (+)",
         "Decreases Risk (-)",
     )
-
     fig = px.bar(
         shap_df,
         x="SHAP Impact",
@@ -88,27 +87,24 @@ st.markdown(
 tab1, tab2 = st.tabs(
     [
         "🎛️ Interactive Patient Simulator (Manual Input)",
-        "📂 Upload PhysioNet .psv Patient Record",
+        "📂 Upload / Select PhysioNet .psv Patient Record",
     ]
 )
 
 with tab1:
     st.subheader("Adjust Patient Vital Signs & Lab Results")
     col1, col2, col3 = st.columns(3)
-
     with col1:
         hr = st.slider("Heart Rate (HR - bpm)", 40, 180, 118)
         temp = st.slider("Temperature (°C)", 35.0, 41.5, 38.7, 0.1)
         resp = st.slider("Respiration Rate (breaths/min)", 8, 45, 25)
         o2sat = st.slider("Oxygen Saturation (O2Sat %)", 75, 100, 93)
-
     with col2:
         sbp = st.slider("Systolic BP (SBP mmHg)", 60, 200, 92)
         dbp = st.slider("Diastolic BP (DBP mmHg)", 30, 130, 58)
         map_val = round((sbp + 2 * dbp) / 3.0, 1)
         st.metric("Calculated MAP (mmHg)", f"{map_val}")
         iculos = st.slider("ICU Length of Stay (hours)", 1, 72, 18)
-
     with col3:
         lactate = st.slider("Lactate (mmol/L)", 0.5, 10.0, 3.4, 0.1)
         wbc = st.slider("White Blood Cells (WBC)", 1.0, 35.0, 16.5, 0.5)
@@ -135,13 +131,11 @@ with tab1:
             }
         ]
     )
-
     x_manual = build_features(manual_df, is_single_patient=True)[feature_names]
     prob = float(model.predict_proba(x_manual)[0, 1])
 
     st.divider()
     res_col1, res_col2 = st.columns([1, 2])
-
     with res_col1:
         st.metric("Predicted Sepsis Risk", f"{prob * 100:.1f}%")
         if prob >= 0.5:
@@ -150,7 +144,6 @@ with tab1:
             st.warning("⚠️ MODERATE RISK: Increase monitoring frequency.")
         else:
             st.success("✅ LOW RISK: Vital trends within stable bounds.")
-
     with res_col2:
         fig_shap = plot_shap_bar(
             explainer,
@@ -162,36 +155,40 @@ with tab1:
 with tab2:
     st.subheader("Time-Series Analysis on PhysioNet 2019 .psv Files")
     st.write(
-        "Upload any `.psv` patient file or test immediately with the "
-        "built-in sample ICU patient."
+        "Select one of the **8 curated ICU patient records** (3 Sepsis, 5 Healthy) "
+        "or upload your own `.psv` file."
     )
 
-    dl_col, up_col = st.columns([1, 2])
+    sample_files = sorted(SAMPLE_DIR.glob("*.psv")) if SAMPLE_DIR.exists() else []
+    if not sample_files and SAMPLE_PSV_PATH.exists():
+        sample_files = [SAMPLE_PSV_PATH]
 
+    dl_col, up_col = st.columns([1, 1])
     with dl_col:
-        sample_bytes = SAMPLE_PSV_PATH.read_bytes()
-        st.download_button(
-            label="⬇️ Download Sample .psv File",
-            data=sample_bytes,
-            file_name="sample_recruiter_patient.psv",
-            mime="text/plain",
+        selected_sample = st.selectbox(
+            "Select built-in patient record:",
+            options=sample_files,
+            format_func=lambda p: p.name,
         )
-        use_sample = st.checkbox(
-            "Use built-in sample patient directly",
-            value=True,
-        )
+        if selected_sample is not None:
+            st.download_button(
+                label=f"⬇️ Download {selected_sample.name}",
+                data=selected_sample.read_bytes(),
+                file_name=selected_sample.name,
+                mime="text/plain",
+            )
 
     with up_col:
         uploaded_file = st.file_uploader(
-            "Upload a .psv file (pipe-separated)",
+            "Or upload a custom .psv file (pipe-separated):",
             type=["psv"],
         )
 
     patient_df = None
     if uploaded_file is not None:
         patient_df = pd.read_csv(uploaded_file, sep="|")
-    elif use_sample:
-        patient_df = pd.read_csv(SAMPLE_PSV_PATH, sep="|")
+    elif selected_sample is not None:
+        patient_df = pd.read_csv(selected_sample, sep="|")
 
     if patient_df is not None:
         x_psv = build_features(patient_df, is_single_patient=True)
@@ -236,7 +233,7 @@ with tab2:
             title="Hourly Sepsis Risk Trajectory Across ICU Stay",
             xaxis_title="ICU Length of Stay (Hours)",
             yaxis_title="Sepsis Probability (%)",
-            yaxis_range=[0, 105],
+            yaxis_range=[0, 100],
             height=350,
         )
         st.plotly_chart(fig_timeline, use_container_width=True)

@@ -6,4 +6,4 @@ data/raw/*.psv
 .pytest_cache/
 .ruff_cache/
 .vscode/
-data/raw
+data/raw/
