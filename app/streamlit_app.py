@@ -229,90 +229,6 @@ tab1, tab2, tab3 = st.tabs(
     ]
 )
 
-with tab1:
-    st.subheader("Interactive Clinical What-If Simulator")
-    st.markdown("Adjust vital signs and lab values to observe real-time sepsis risk.")
-
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        hr = st.slider("Heart Rate (HR, bpm)", 40, 180, 88)
-        o2sat = st.slider("Oxygen Saturation (O2Sat, %)", 70, 100, 97)
-        temp = st.slider("Temperature (Temp, °C)", 34.0, 41.5, 37.0, 0.1)
-    with c2:
-        sbp = st.slider("Systolic BP (SBP, mmHg)", 60, 200, 118)
-        map_val = st.slider("Mean Arterial Pressure (MAP, mmHg)", 40, 150, 82)
-        resp = st.slider("Respiration Rate (Resp, breaths/min)", 8, 45, 18)
-    with c3:
-        lactate = st.slider("Lactate (mmol/L)", 0.5, 12.0, 1.4, 0.1)
-        wbc = st.slider("White Blood Cells (WBC, 10^3/µL)", 1.0, 40.0, 9.5, 0.5)
-        age = st.slider("Patient Age (years)", 18, 95, 62)
-
-    manual_raw = pd.DataFrame(
-        [
-            {
-                "HR": float(hr),
-                "O2Sat": float(o2sat),
-                "Temp": float(temp),
-                "SBP": float(sbp),
-                "MAP": float(map_val),
-                "Resp": float(resp),
-                "Lactate": float(lactate),
-                "WBC": float(wbc),
-                "Age": float(age),
-                "ICULOS": 12.0,
-            }
-        ]
-    )
-
-    manual_features = build_features(prepare_raw_patient_df(manual_raw))
-    X_manual = align_features(manual_features, feature_names)
-    pred_prob = float(model.predict_proba(X_manual)[0, 1])
-
-    st.divider()
-    res_col1, res_col2 = st.columns([1, 2])
-    with res_col1:
-        st.metric("Predicted Sepsis Probability", f"{pred_prob * 100:.1f}%")
-    with res_col2:
-        if pred_prob < 0.25:
-            st.success("🟢 Low Risk: Vital signs within stable clinical range.")
-        elif pred_prob < 0.50:
-            st.warning("🟡 Moderate Risk: Elevated markers detected, monitor closely.")
-        else:
-            st.error("🔴 High Risk: Immediate clinical evaluation recommended.")
-
-with tab2:
-    st.subheader("Analyze ICU Patient Time-Series (.psv)")
-    source_mode = st.radio(
-        "Choose Data Source:",
-        options=["Curated ICU Sample Patients", "Upload Custom .psv File"],
-        horizontal=True,
-    )
-
-    patient_df = None
-    if source_mode == "Curated ICU Sample Patients":
-        sample_files = sorted(SAMPLE_DIR.glob("*.psv")) if SAMPLE_DIR.exists() else []
-        if not sample_files:
-            st.warning(f"No sample `.psv` files found in `{SAMPLE_DIR}`.")
-        else:
-            selected_file = st.selectbox(
-                "Select a Curated Patient Record:",
-                options=sample_files,
-                format_func=lambda p: p.name,
-            )
-            patient_df = pd.read_csv(selected_file, sep="|")
-            st.download_button(
-                label="⬇️ Download Selected .psv File",
-                data=selected_file.read_bytes(),
-                file_name=selected_file.name,
-                mime="text/plain",
-            )
-    else:
-        uploaded_file = st.file_uploader("Upload PhysioNet .psv file", type=["psv"])
-        if uploaded_file is not None:
-            patient_df = pd.read_csv(uploaded_file, sep="|")
-
-    if patient_df is not None:
-        render_patient_analysis(patient_df, model, explainer, feature_names)
 
 with tab3:
     st.subheader("📉 MLOps Data Drift & Model Monitoring")
@@ -361,11 +277,11 @@ with tab3:
         st.metric(label=f"PSI Score — {selected_vital}", value=f"{psi_score:.3f}")
 
         if psi_score < 0.1:
-            st.success("🟢 Healthy (PSI < 0.1): Nema drifta, model radi pouzdano.")
+            st.success("🟢 Healthy (PSI < 0.1): No significant drift; model is reliable.")
         elif psi_score <= 0.25:
-            st.warning("🟡 Warning (PSI 0.1 – 0.25): Blago odstupanje, pratiti situaciju.")
+            st.warning("🟡 Warning (PSI 0.1 – 0.25): Moderate shift detected; monitor closely.")
         else:
-            st.error("🔴 Critical Drift (PSI > 0.25): Potreban hitan retraining modela!")
+            st.error("🔴 Critical Drift (PSI > 0.25): Severe shift; immediate retraining required.")
 
     live_color = "#2ECC71" if psi_score < 0.1 else ("#F39C12" if psi_score <= 0.25 else "#E74C3C")
 
