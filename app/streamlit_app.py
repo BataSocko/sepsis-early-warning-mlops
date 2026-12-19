@@ -41,6 +41,14 @@ def load_artifacts():
     return model, feature_names, explainer
 
 
+def align_features(df: pd.DataFrame, expected_cols: list[str]) -> pd.DataFrame:
+    missing_cols = [c for c in expected_cols if c not in df.columns]
+    if missing_cols:
+        missing_df = pd.DataFrame(0.0, index=df.index, columns=missing_cols)
+        df = pd.concat([df, missing_df], axis=1)
+    return df[expected_cols]
+
+
 def plot_shap_bar(explainer, x_row: pd.DataFrame, title: str):
     shap_vals = explainer.shap_values(x_row)
     vals = shap_vals[1][0] if isinstance(shap_vals, list) else shap_vals[0]
@@ -131,7 +139,10 @@ with tab1:
             }
         ]
     )
-    x_manual = build_features(manual_df, is_single_patient=True)[feature_names]
+    x_manual = align_features(
+        build_features(manual_df, is_single_patient=True),
+        feature_names,
+    )
     prob = float(model.predict_proba(x_manual)[0, 1])
 
     st.divider()
@@ -191,11 +202,10 @@ with tab2:
         patient_df = pd.read_csv(selected_sample, sep="|")
 
     if patient_df is not None:
-        x_psv = build_features(patient_df, is_single_patient=True)
-        for col in feature_names:
-            if col not in x_psv.columns:
-                x_psv[col] = 0.0
-        x_psv = x_psv[feature_names]
+        x_psv = align_features(
+            build_features(patient_df, is_single_patient=True),
+            feature_names,
+        )
 
         probs = model.predict_proba(x_psv)[:, 1]
         hours = (
