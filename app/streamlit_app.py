@@ -21,21 +21,23 @@ st.set_page_config(
     layout="wide",
 )
 
-MODEL_PATH = PROJECT_ROOT / "models" / "model.joblib"
+MODEL_PATH = PROJECT_ROOT / "models" / "sepsis_lgbm.joblib"
+FEATURES_PATH = PROJECT_ROOT / "models" / "feature_names.joblib"
 SAMPLE_DIR = PROJECT_ROOT / "data" / "sample_for_streamlit"
 
 
 @st.cache_resource
 def load_model_and_explainer():
-    """Load the trained LightGBM model and initialize SHAP TreeExplainer."""
+    """Load the trained LightGBM model, feature list, and SHAP TreeExplainer."""
     if not MODEL_PATH.exists():
         return None, None, None
     artifact = joblib.load(MODEL_PATH)
-    if isinstance(artifact, dict):
-        model = artifact.get("model")
+    model = artifact.get("model") if isinstance(artifact, dict) else artifact
+    if FEATURES_PATH.exists():
+        feature_names = joblib.load(FEATURES_PATH)
+    elif isinstance(artifact, dict):
         feature_names = artifact.get("feature_names")
     else:
-        model = artifact
         feature_names = getattr(model, "feature_name_", None)
     explainer = shap.TreeExplainer(model)
     return model, explainer, feature_names
