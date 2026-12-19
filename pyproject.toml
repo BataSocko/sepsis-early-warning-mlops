@@ -14,6 +14,7 @@ filterwarnings = [
     "ignore:The anyio.abc.BlockingPortal alias is deprecated:DeprecationWarning",
     "ignore:Converting `np.inexact` or `np.floating` to a dtype is deprecated:DeprecationWarning",
     "ignore:The set_.* function will be deprecated in a future version:PendingDeprecationWarning",
+    "ignore:LightGBM binary classifier with TreeExplainer shap values output has changed:UserWarning",
 ]
 
 
