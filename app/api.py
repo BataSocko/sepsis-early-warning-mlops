@@ -15,8 +15,24 @@ model_files = sorted(MODEL_DIR.glob("*.joblib")) + sorted(MODEL_DIR.glob("*.pkl"
 model = None
 explainer = None
 
-if model_files:
-    model = joblib.load(model_files[0])
+for path in model_files:
+    if "feature" in path.stem.lower() or "metric" in path.stem.lower():
+        continue
+    loaded = joblib.load(path)
+    if isinstance(loaded, list | tuple):
+        for item in loaded:
+            if hasattr(item, "predict_proba"):
+                model = item
+                break
+    elif isinstance(loaded, dict):
+        model = loaded.get("model")
+    elif hasattr(loaded, "predict_proba"):
+        model = loaded
+
+    if model is not None:
+        break
+
+if model is not None:
     try:
         explainer = shap.TreeExplainer(model)
     except Exception:
