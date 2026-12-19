@@ -17,6 +17,7 @@ if str(ROOT_DIR / "src") not in sys.path:
 
 from src.config import FEATURES_PATH, MODEL_PATH, SAMPLE_PSV_PATH  # noqa: E402
 from src.data_loader import ensure_data_available  # noqa: E402
+from src.drift_ui import render_drift_tab  # noqa: E402
 from src.features import build_features  # noqa: E402
 from src.train import train_pipeline  # noqa: E402
 
@@ -92,10 +93,11 @@ st.markdown(
     "on **PhysioNet 2019 `.psv`** data."
 )
 
-tab1, tab2 = st.tabs(
+tab1, tab2, tab3 = st.tabs(
     [
         "🎛️ Interactive Patient Simulator (Manual Input)",
         "📂 Upload / Select PhysioNet .psv Patient Record",
+        "📉 MLOps Drift & Monitoring (Recruiter View)",
     ]
 )
 
@@ -243,7 +245,7 @@ with tab2:
             title="Hourly Sepsis Risk Trajectory Across ICU Stay",
             xaxis_title="ICU Length of Stay (Hours)",
             yaxis_title="Sepsis Probability (%)",
-            yaxis_range=[0, 100],
+            yaxis_range=(0, 100),
             height=350,
         )
         st.plotly_chart(fig_timeline, use_container_width=True)
@@ -254,3 +256,6 @@ with tab2:
             f"SHAP Explanation at Peak Risk (Hour {int(hours.iloc[peak_idx])})",
         )
         st.plotly_chart(fig_peak_shap, use_container_width=True)
+
+with tab3:
+    render_drift_tab(SAMPLE_DIR, SAMPLE_PSV_PATH)
