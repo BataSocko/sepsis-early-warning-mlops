@@ -25,6 +25,49 @@ MODEL_PATH = PROJECT_ROOT / "models" / "sepsis_lgbm.joblib"
 FEATURES_PATH = PROJECT_ROOT / "models" / "feature_names.joblib"
 SAMPLE_DIR = PROJECT_ROOT / "data" / "sample_for_streamlit"
 
+PHYSIONET_RAW_COLS = [
+    "HR",
+    "O2Sat",
+    "Temp",
+    "SBP",
+    "MAP",
+    "DBP",
+    "Resp",
+    "EtCO2",
+    "BaseExcess",
+    "HCO3",
+    "FiO2",
+    "pH",
+    "PaCO2",
+    "SaO2",
+    "AST",
+    "BUN",
+    "Alkalinephos",
+    "Calcium",
+    "Chloride",
+    "Creatinine",
+    "Bilirubin_direct",
+    "Glucose",
+    "Lactate",
+    "Magnesium",
+    "Phosphate",
+    "Potassium",
+    "Bilirubin_total",
+    "TroponinI",
+    "Hct",
+    "Hgb",
+    "PTT",
+    "WBC",
+    "Fibrinogen",
+    "Platelets",
+    "Age",
+    "Gender",
+    "Unit1",
+    "Unit2",
+    "HospAdmTime",
+    "ICULOS",
+]
+
 
 @st.cache_resource
 def load_model_and_explainer():
@@ -41,6 +84,17 @@ def load_model_and_explainer():
         feature_names = getattr(model, "feature_name_", None)
     explainer = shap.TreeExplainer(model)
     return model, explainer, feature_names
+
+
+def prepare_raw_patient_df(df: pd.DataFrame) -> pd.DataFrame:
+    """Add missing PhysioNet raw columns and Patient_ID before build_features."""
+    prepared = df.copy()
+    if "Patient_ID" not in prepared.columns:
+        prepared["Patient_ID"] = "sim_patient_1"
+    for col in PHYSIONET_RAW_COLS:
+        if col not in prepared.columns:
+            prepared[col] = np.nan
+    return prepared
 
 
 def align_features(df: pd.DataFrame, feature_names: list[str] | None) -> pd.DataFrame:
@@ -78,7 +132,7 @@ def render_patient_analysis(
     feature_names: list[str] | None,
 ) -> None:
     """Run feature engineering, predict sepsis risk over time, and plot SHAP values."""
-    features_df = build_features(df)
+    features_df = build_features(prepare_raw_patient_df(df))
     X = align_features(features_df, feature_names)
     probs = model.predict_proba(X)[:, 1]
 
@@ -162,7 +216,8 @@ st.caption("End-to-End Clinical MLOps Pipeline | LightGBM + SHAP + Drift Monitor
 model, explainer, feature_names = load_model_and_explainer()
 if model is None:
     st.error(
-        "Model file not found at `models/model.joblib`. " "Please run the training pipeline first."
+        "Model file not found at `models/sepsis_lgbm.joblib`. "
+        "Please run the training pipeline first."
     )
     st.stop()
 
@@ -174,9 +229,6 @@ tab1, tab2, tab3 = st.tabs(
     ]
 )
 
-# ==============================================================================
-# TAB 1: INTERACTIVE PATIENT SIMULATOR (MANUAL INPUT)
-# ==============================================================================
 with tab1:
     st.subheader("Interactive Clinical What-If Simulator")
     st.markdown("Adjust vital signs and lab values to observe real-time sepsis risk.")
@@ -212,7 +264,7 @@ with tab1:
         ]
     )
 
-    manual_features = build_features(manual_raw)
+    manual_features = build_features(prepare_raw_patient_df(manual_raw))
     X_manual = align_features(manual_features, feature_names)
     pred_prob = float(model.predict_proba(X_manual)[0, 1])
 
@@ -228,9 +280,6 @@ with tab1:
         else:
             st.error("🔴 High Risk: Immediate clinical evaluation recommended.")
 
-# ==============================================================================
-# TAB 2: UPLOAD / SELECT PHYSIONET .PSV PATIENT RECORD
-# ==============================================================================
 with tab2:
     st.subheader("Analyze ICU Patient Time-Series (.psv)")
     source_mode = st.radio(
@@ -265,9 +314,6 @@ with tab2:
     if patient_df is not None:
         render_patient_analysis(patient_df, model, explainer, feature_names)
 
-# ==============================================================================
-# TAB 3: MLOPS DRIFT & MONITORING (RECRUITER VIEW)
-# ==============================================================================
 with tab3:
     st.subheader("📉 MLOps Data Drift & Model Monitoring")
     st.markdown(
@@ -321,12 +367,7 @@ with tab3:
         else:
             st.error("🔴 Critical Drift (PSI > 0.25): Potreban hitan retraining modela!")
 
-    if psi_score < 0.1:
-        live_color = "#2ECC71"
-    elif psi_score <= 0.25:
-        live_color = "#F39C12"
-    else:
-        live_color = "#E74C3C"
+    live_color = "#2ECC71" if psi_score < 0.1 else ("#F39C12" if psi_score <= 0.25 else "#E74C3C")
 
     fig_drift = go.Figure()
     fig_drift.add_trace(
