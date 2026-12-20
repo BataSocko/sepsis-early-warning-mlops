@@ -339,17 +339,17 @@ with tab3:
         "Simulate Distribution Shift on Lactate & Respiratory Rate",
         min_value=0.0,
         max_value=0.25,
-        value=0.04,
+        value=0.00,
         step=0.01,
     )
 
     psi_scores = [
         0.04,
-        round(0.10 + drift_shift, 3),
+        round(0.05 + drift_shift, 3),
         0.03,
         0.08,
         0.05,
-        round(0.07 + drift_shift * 0.8, 3),
+        round(0.04 + drift_shift * 0.8, 3),
     ]
 
     def get_psi_status(score: float) -> str:
