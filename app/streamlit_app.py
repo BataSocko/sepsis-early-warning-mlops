@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -313,14 +314,21 @@ with tab2:
 with tab3:
     st.subheader("📡 Production MLOps, Data Drift (PSI) & Model Monitoring")
     st.markdown(
-        "Simulate real-world ICU distribution shifts and adjust clinical alert thresholds "
-        "to inspect how model reliability behaves in production."
+        "Simulate real-world ICU distribution shifts and adjust clinical alert "
+        "thresholds to inspect how model reliability behaves in production."
     )
 
     if METRICS_PATH.exists():
-        metrics = pd.read_json(METRICS_PATH, typ="series").to_dict()
+        with METRICS_PATH.open(encoding="utf-8") as f:
+            metrics = json.load(f)
     else:
         metrics = {"auroc": 0.0, "pr_auc": 0.0, "recall": 0.0}
+
+    if float(metrics.get("auroc", 0.0)) == 0.0:
+        from src.train import train_pipeline
+
+        with st.spinner("Generating baseline evaluation metrics..."):
+            metrics = train_pipeline()
 
     ctrl_col1, ctrl_col2 = st.columns(2)
     with ctrl_col1:
@@ -330,7 +338,7 @@ with tab3:
             max_value=100,
             value=15,
             step=5,
-            help="Simulates a sudden surge in critical ICU admissions compared to baseline.",
+            help="Simulates a sudden surge in critical ICU admissions.",
         )
     with ctrl_col2:
         threshold = st.slider(
@@ -345,7 +353,11 @@ with tab3:
     rng = np.random.default_rng(42)
     baseline_risk = rng.beta(2, 8, 1000)
     shift = (drift_intensity / 100.0) * 0.35
-    current_risk = np.clip(baseline_risk + rng.normal(shift, 0.05, 1000), 0.001, 0.999)
+    current_risk = np.clip(
+        baseline_risk + rng.normal(shift, 0.05, 1000),
+        0.001,
+        0.999,
+    )
 
     bins = np.linspace(0, 1, 11)
     base_pct = np.histogram(baseline_risk, bins=bins)[0] / len(baseline_risk) + 1e-6
@@ -374,18 +386,18 @@ with tab3:
 
     if psi_value < 0.10:
         st.success(
-            "✅ **Model Status: HEALTHY** — Feature distributions match training baseline "
-            "(PSI < 0.10)."
+            "✅ **Model Status: HEALTHY** — Feature distributions match training "
+            "baseline (PSI < 0.10)."
         )
     elif psi_value < 0.25:
         st.warning(
-            "⚠️ **Model Status: MODERATE DRIFT** — Monitor closely; consider scheduled "
-            "retraining (0.10 ≤ PSI < 0.25)."
+            "⚠️ **Model Status: MODERATE DRIFT** — Monitor closely; consider "
+            "scheduled retraining (0.10 ≤ PSI < 0.25)."
         )
     else:
         st.error(
-            "🚨 **Model Status: CRITICAL DRIFT DETECTED** — High distribution shift "
-            "(PSI ≥ 0.25). Automated retraining triggered!"
+            "🚨 **Model Status: CRITICAL DRIFT DETECTED** — High distribution "
+            "shift (PSI ≥ 0.25). Automated retraining triggered!"
         )
 
     fig_drift = go.Figure()
@@ -421,3 +433,11 @@ with tab3:
         height=380,
     )
     st.plotly_chart(fig_drift, use_container_width=True)
+
+    if st.button("🔄 Retrain Model & Refresh Metrics"):
+        from src.train import train_pipeline
+
+        with st.spinner("Retraining model..."):
+            train_pipeline()
+        st.cache_resource.clear()
+        st.rerun()
