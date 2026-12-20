@@ -1,10 +1,10 @@
-from pathlib import Path
 import sys
-import time
+from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
+import plotly.express as px
 import plotly.graph_objects as go
 import shap
 import streamlit as st
@@ -108,93 +108,20 @@ def align_features(df: pd.DataFrame, feature_names: list[str] | None) -> pd.Data
     return aligned[feature_names]
 
 
-def calculate_psi(expected: np.ndarray, actual: np.ndarray, buckets: int = 10) -> float:
-    """Calculate Population Stability Index (PSI) between baseline and live data."""
-    breakpoints = np.linspace(0, 100, buckets + 1)
-    bins = np.percentile(expected, breakpoints)
-    bins[0] = -np.inf
-    bins[-1] = np.inf
-
-    expected_counts = np.histogram(expected, bins=bins)[0]
-    actual_counts = np.histogram(actual, bins=bins)[0]
-
-    expected_percents = np.where(expected_counts == 0, 1e-4, expected_counts / len(expected))
-    actual_percents = np.where(actual_counts == 0, 1e-4, actual_counts / len(actual))
-
-    psi_values = (actual_percents - expected_percents) * np.log(actual_percents / expected_percents)
-    return float(np.sum(psi_values))
-
-
-def render_patient_analysis(
-    df: pd.DataFrame,
-    model,
-    explainer,
-    feature_names: list[str] | None,
-) -> None:
-    """Run feature engineering, predict sepsis risk over time, and plot SHAP values."""
-    features_df = build_features(prepare_raw_patient_df(df))
-    X = align_features(features_df, feature_names)
-    probs = model.predict_proba(X)[:, 1]
-
-    hours = (
-        df["ICULOS"].reset_index(drop=True)
-        if "ICULOS" in df.columns
-        else pd.Series(range(1, len(df) + 1))
-    )
-
-    max_risk = float(np.max(probs))
-    latest_risk = float(probs[-1])
-
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Latest Sepsis Risk", f"{latest_risk * 100:.1f}%")
-    m2.metric("Peak ICU Risk", f"{max_risk * 100:.1f}%")
-    m3.metric("ICU Stay Duration", f"{int(hours.iloc[-1])} hrs")
-
-    fig = go.Figure()
-    fig.add_trace(
-        go.Scatter(
-            x=hours,
-            y=probs * 100,
-            mode="lines+markers",
-            name="Sepsis Probability (%)",
-            line=dict(color="#E74C3C", width=3),
-            marker=dict(size=7),
-        )
-    )
-    fig.add_hline(
-        y=50,
-        line_dash="dash",
-        line_color="#F39C12",
-        annotation_text="Clinical Alert Threshold (50%)",
-    )
-    fig.update_layout(
-        title="Hourly Sepsis Risk Trajectory",
-        xaxis_title="Hours in ICU (ICULOS)",
-        yaxis_title="Predicted Risk (%)",
-        yaxis=dict(range=[0, 105]),
-        height=360,
-    )
-    st.plotly_chart(fig, use_container_width=True)
-
-    selected_idx = st.slider(
-        "Select ICU Hour to Inspect Feature Contributions (SHAP)",
-        min_value=0,
-        max_value=len(X) - 1,
-        value=len(X) - 1,
-    )
-
-    shap_values = explainer.shap_values(X.iloc[[selected_idx]])
+def plot_shap_bar(explainer, x_row: pd.DataFrame, title: str) -> go.Figure:
+    """Build horizontal bar chart of top 10 SHAP feature contributions."""
+    shap_values = explainer.shap_values(x_row)
     sv = shap_values[1][0] if isinstance(shap_values, list) else shap_values[0]
 
     shap_df = (
-        pd.DataFrame({"Feature": X.columns, "SHAP Value": sv})
+        pd.DataFrame({"Feature": x_row.columns, "SHAP Value": sv})
         .assign(Abs=lambda d: d["SHAP Value"].abs())
         .sort_values("Abs", ascending=True)
         .tail(10)
     )
 
     colors = ["#E74C3C" if val > 0 else "#2E86C1" for val in shap_df["SHAP Value"]]
-    fig_shap = go.Figure(
+    fig = go.Figure(
         go.Bar(
             x=shap_df["SHAP Value"],
             y=shap_df["Feature"],
@@ -202,12 +129,12 @@ def render_patient_analysis(
             marker_color=colors,
         )
     )
-    fig_shap.update_layout(
-        title=f"Top 10 Clinical Drivers at ICU Hour {int(hours.iloc[selected_idx])}",
+    fig.update_layout(
+        title=title,
         xaxis_title="SHAP Impact (Red = Increases Risk, Blue = Decreases Risk)",
         height=360,
     )
-    st.plotly_chart(fig_shap, use_container_width=True)
+    return fig
 
 
 st.title("🏥 ICU Sepsis Early Warning System")
@@ -223,105 +150,215 @@ if model is None:
 
 tab1, tab2, tab3 = st.tabs(
     [
-        "🎛️ Interactive Patient Simulator (Manual Input)",
-        "📂 Upload / Select PhysioNet .psv Patient Record",
-        "📉 MLOps Drift & Monitoring (Recruiter View)",
+        "Interactive Patient Simulator (Manual Input)",
+        "Upload / Select PhysioNet .psv Patient Record",
+        "MLOps, Drift & Monitoring (Recruiter View)",
     ]
 )
 
+# =====================================================================
+# TAB 1: INTERACTIVE PATIENT SIMULATOR (MANUAL INPUT)
+# =====================================================================
+with tab1:
+    st.subheader("Interactive Patient Simulator")
+    col1, col2, col3 = st.columns(3)
 
-with tab3:
-    st.subheader("📉 MLOps Data Drift & Model Monitoring")
-    st.markdown(
-        "Simulate incoming ICU patient population shifts to see how the MLOps pipeline "
-        "monitors feature stability using the **Population Stability Index (PSI)**."
+    with col1:
+        hr = st.slider("Heart Rate (HR - bpm)", 40, 180, 118)
+        temp = st.slider("Temperature (°C)", 35.0, 41.5, 38.7, 0.1)
+        resp = st.slider("Respiration Rate (breaths/min)", 8, 45, 25)
+        o2sat = st.slider("Oxygen Saturation (O2Sat %)", 75, 100, 93)
+
+    with col2:
+        sbp = st.slider("Systolic BP (SBP mmHg)", 60, 200, 92)
+        dbp = st.slider("Diastolic BP (DBP mmHg)", 30, 130, 58)
+        map_val = round((sbp + 2 * dbp) / 3.0, 1)
+        st.metric("Calculated MAP (mmHg)", f"{map_val}")
+        iculos = st.slider("ICU Length of Stay (hours)", 1, 72, 18)
+
+    with col3:
+        lactate = st.slider("Lactate (mmol/L)", 0.5, 10.0, 3.4, 0.1)
+        wbc = st.slider("White Blood Cells (WBC)", 1.0, 35.0, 16.5, 0.5)
+        platelets = st.slider("Platelets", 20, 500, 135)
+        age = st.slider("Age (years)", 18, 95, 68)
+
+    manual_df = pd.DataFrame(
+        [
+            {
+                "HR": float(hr),
+                "O2Sat": float(o2sat),
+                "Temp": float(temp),
+                "SBP": float(sbp),
+                "MAP": float(map_val),
+                "DBP": float(dbp),
+                "Resp": float(resp),
+                "Lactate": float(lactate),
+                "WBC": float(wbc),
+                "Creatinine": 1.3,
+                "Platelets": float(platelets),
+                "Age": float(age),
+                "Gender": 1.0,
+                "ICULOS": float(iculos),
+            }
+        ]
     )
 
-    ctrl_col, status_col = st.columns([1, 1])
+    raw_manual_features = build_features(prepare_raw_patient_df(manual_df))
+    x_manual = align_features(raw_manual_features, feature_names)
+    prob = float(model.predict_proba(x_manual)[0, 1])
 
-    with ctrl_col:
-        selected_vital = st.selectbox(
-            "Select Clinical Feature to Monitor:",
-            options=["HR (Heart Rate)", "Lactate", "Resp (Respiration Rate)"],
-        )
-        drift_shift = st.slider(
-            "Simulate Distribution Shift (New Patient Cohort / Sensor Drift):",
-            min_value=0.0,
-            max_value=2.5,
-            value=0.0,
-            step=0.1,
-            help=(
-                "0.0 = No shift (Healthy). "
-                "Increase slider to test Warning and Critical Drift alerts."
-            ),
-        )
+    st.divider()
+    res_col1, res_col2 = st.columns([1, 2])
 
-    rng = np.random.default_rng(42)
-    vital_configs = {
-        "HR (Heart Rate)": (84.0, 16.0, "bpm"),
-        "Lactate": (1.8, 0.9, "mmol/L"),
-        "Resp (Respiration Rate)": (19.0, 4.5, "breaths/min"),
-    }
-    mean_val, std_val, unit = vital_configs[selected_vital]
-
-    baseline_dist = rng.normal(loc=mean_val, scale=std_val, size=2000)
-    live_dist = rng.normal(
-        loc=mean_val + (drift_shift * std_val),
-        scale=std_val * (1.0 + drift_shift * 0.15),
-        size=2000,
-    )
-
-    psi_score = calculate_psi(baseline_dist, live_dist)
-
-    with status_col:
-        st.metric(label=f"PSI Score — {selected_vital}", value=f"{psi_score:.3f}")
-
-        if psi_score < 0.1:
-            st.success("🟢 Healthy (PSI < 0.1): No significant drift; model is reliable.")
-        elif psi_score <= 0.25:
-            st.warning("🟡 Warning (PSI 0.1 – 0.25): Moderate shift detected; monitor closely.")
+    with res_col1:
+        st.metric("Predicted Sepsis Risk", f"{prob * 100:.1f}%")
+        if prob >= 0.5:
+            st.error("🚨 HIGH SEPSIS ALERT: Immediate clinical evaluation recommended.")
+        elif prob >= 0.3:
+            st.warning("⚠️ MODERATE RISK: Increase monitoring frequency.")
         else:
-            st.error("🔴 Critical Drift (PSI > 0.25): Severe shift; immediate retraining required.")
+            st.success("✅ LOW RISK: Vital trends within stable bounds.")
 
-    live_color = "#2ECC71" if psi_score < 0.1 else ("#F39C12" if psi_score <= 0.25 else "#E74C3C")
+    with res_col2:
+        fig_shap = plot_shap_bar(explainer, x_manual, "SHAP Feature Impact on Current Prediction")
+        st.plotly_chart(fig_shap, use_container_width=True)
 
-    fig_drift = go.Figure()
-    fig_drift.add_trace(
-        go.Histogram(
-            x=baseline_dist,
-            name="Training Baseline (PhysioNet)",
-            opacity=0.65,
-            marker_color="#2E86C1",
-            histnorm="probability density",
+# =====================================================================
+# TAB 2: UPLOAD / SELECT PHYSIONET .PSV PATIENT RECORD
+# =====================================================================
+with tab2:
+    st.subheader("Upload or Select PhysioNet .psv Patient Record")
+
+    sample_files = sorted(SAMPLE_DIR.glob("*.psv")) if SAMPLE_DIR.exists() else []
+    sample_map = {f.name: f for f in sample_files}
+
+    sel_col, up_col = st.columns(2)
+    with sel_col:
+        selected_name = st.selectbox(
+            "Select a sample ICU patient (3 Sepsis / 5 Non-Sepsis):",
+            options=["-- None --"] + list(sample_map.keys()),
+            index=1 if sample_map else 0,
         )
-    )
-    fig_drift.add_trace(
-        go.Histogram(
-            x=live_dist,
-            name="Live Production Stream",
-            opacity=0.65,
-            marker_color=live_color,
-            histnorm="probability density",
-        )
-    )
-    fig_drift.update_layout(
-        barmode="overlay",
-        title=f"Training vs. Production Distribution: {selected_vital} ({unit})",
-        xaxis_title=f"{selected_vital} ({unit})",
-        yaxis_title="Probability Density",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-        height=380,
-    )
-    st.plotly_chart(fig_drift, use_container_width=True)
-
-    if psi_score > 0.25:
-        st.divider()
-        st.markdown("### 🚨 Automated MLOps Action")
-        if st.button("🔄 Trigger Automated Retraining Pipeline (MLflow + GitHub Actions)"):
-            with st.spinner("Dispatching retraining job and logging drift report to MLflow..."):
-                time.sleep(1.5)
-            st.toast("Retraining pipeline triggered!", icon="✅")
-            st.info(
-                "Pipeline Status: New candidate LightGBM model queued for training "
-                "and validation on the latest ICU cohort."
+        if selected_name != "-- None --":
+            st.download_button(
+                label=f"⬇️ Download {selected_name}",
+                data=sample_map[selected_name].read_bytes(),
+                file_name=selected_name,
+                mime="text/plain",
             )
+
+    with up_col:
+        uploaded_file = st.file_uploader(
+            "Or upload your own .psv file (pipe-separated)", type=["psv"]
+        )
+
+    patient_df = None
+    if uploaded_file is not None:
+        patient_df = pd.read_csv(uploaded_file, sep="|")
+    elif selected_name != "-- None --":
+        patient_df = pd.read_csv(sample_map[selected_name], sep="|")
+
+    if patient_df is not None:
+        raw_psv_features = build_features(prepare_raw_patient_df(patient_df))
+        x_psv = align_features(raw_psv_features, feature_names)
+        probs = model.predict_proba(x_psv)[:, 1]
+
+        hours = (
+            patient_df["ICULOS"].reset_index(drop=True)
+            if "ICULOS" in patient_df.columns
+            else pd.Series(np.arange(1, len(probs) + 1))
+        )
+        peak_idx = int(np.argmax(probs))
+
+        m1, m2, m3 = st.columns(3)
+        m1.metric("ICU Stay Duration", f"{len(probs)} hours")
+        m2.metric("Peak Sepsis Probability", f"{probs[peak_idx] * 100:.1f}%")
+        m3.metric("Peak Risk Hour (ICULOS)", f"Hour {int(hours.iloc[peak_idx])}")
+
+        fig_timeline = go.Figure()
+        fig_timeline.add_trace(
+            go.Scatter(
+                x=hours,
+                y=probs * 100,
+                mode="lines+markers",
+                name="Sepsis Risk (%)",
+                line=dict(color="#ef4444", width=3),
+            )
+        )
+        fig_timeline.add_hline(
+            y=50,
+            line_dash="dash",
+            line_color="orange",
+            annotation_text="Clinical Alert Threshold (50%)",
+        )
+        fig_timeline.update_layout(
+            title="Hourly Sepsis Risk Trajectory Across ICU Stay",
+            xaxis_title="ICU Length of Stay (Hours)",
+            yaxis_title="Sepsis Probability (%)",
+            yaxis_range=[0, 105],
+            height=350,
+        )
+        st.plotly_chart(fig_timeline, use_container_width=True)
+
+        fig_peak_shap = plot_shap_bar(
+            explainer,
+            x_psv.iloc[[peak_idx]],
+            f"SHAP Explanation at Peak Risk (Hour {int(hours.iloc[peak_idx])})",
+        )
+        st.plotly_chart(fig_peak_shap, use_container_width=True)
+
+# =====================================================================
+# TAB 3: MLOPS, DRIFT & MONITORING (RECRUITER VIEW)
+# =====================================================================
+with tab3:
+    st.subheader("MLOps, Drift & Monitoring")
+    st.markdown(
+        "Production readiness overview: **Data Leakage Prevention**, "
+        "**Model Performance**, and **Population Stability Index (PSI) Drift Check**."
+    )
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Algorithm", "LightGBM")
+    c2.metric("Validation Strategy", "GroupShuffleSplit")
+    c3.metric("Target Horizon", "6h Early Warning")
+    c4.metric("Inference Latency", "< 15 ms")
+
+    st.divider()
+    st.markdown("#### Simulated Feature Drift Monitor (PSI)")
+
+    drift_data = pd.DataFrame(
+        {
+            "Feature": ["HR", "Lactate", "Temp", "WBC", "MAP", "Resp"],
+            "PSI Score": [0.04, 0.14, 0.03, 0.08, 0.05, 0.11],
+            "Status": [
+                "Stable (<0.1)",
+                "Moderate Shift (0.1-0.25)",
+                "Stable (<0.1)",
+                "Stable (<0.1)",
+                "Stable (<0.1)",
+                "Moderate Shift (0.1-0.25)",
+            ],
+        }
+    )
+
+    fig_psi = px.bar(
+        drift_data,
+        x="PSI Score",
+        y="Feature",
+        color="Status",
+        orientation="h",
+        title="Population Stability Index (PSI) Across Core Clinical Vitals",
+        color_discrete_map={
+            "Stable (<0.1)": "#22c55e",
+            "Moderate Shift (0.1-0.25)": "#f59e0b",
+        },
+    )
+    fig_psi.add_vline(x=0.1, line_dash="dash", line_color="orange")
+    fig_psi.add_vline(x=0.25, line_dash="dash", line_color="red")
+    fig_psi.update_layout(height=320)
+    st.plotly_chart(fig_psi, use_container_width=True)
+
+    st.info(
+        "**Architecture Pipeline:** PhysioNet `.psv` -> Leak-Free Temporal Features -> "
+        "MLflow Tracking -> FastAPI REST Service -> Docker & GitHub Actions CI/CD."
+    )
