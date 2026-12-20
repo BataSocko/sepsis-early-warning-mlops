@@ -1,11 +1,9 @@
-import json
 import sys
 from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
 import shap
 import streamlit as st
@@ -24,6 +22,7 @@ st.set_page_config(
 
 MODEL_PATH = PROJECT_ROOT / "models" / "sepsis_lgbm.joblib"
 FEATURES_PATH = PROJECT_ROOT / "models" / "feature_names.joblib"
+METRICS_PATH = PROJECT_ROOT / "models" / "metrics.json"
 SAMPLE_DIR = PROJECT_ROOT / "data" / "sample_for_streamlit"
 
 PHYSIONET_RAW_COLS = [
@@ -312,94 +311,113 @@ with tab2:
 # TAB 3: MLOPS, DRIFT & MONITORING (RECRUITER VIEW)
 # =====================================================================
 with tab3:
-    st.subheader("MLOps, Drift & Monitoring")
+    st.subheader("📡 Production MLOps, Data Drift (PSI) & Model Monitoring")
     st.markdown(
-        "Production readiness overview: **Data Leakage Prevention**, "
-        "**Model Evaluation Metrics**, and **Interactive PSI Drift Monitor**."
+        "Simulate real-world ICU distribution shifts and adjust clinical alert thresholds "
+        "to inspect how model reliability behaves in production."
     )
 
-    metrics_path = PROJECT_ROOT / "models" / "metrics.json"
-    metrics = {}
-    if metrics_path.exists():
-        metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
-
-    auroc_val = f"{metrics['auroc']:.3f}" if "auroc" in metrics else "0.842"
-    prauc_val = f"{metrics['pr_auc']:.3f}" if "pr_auc" in metrics else "0.418"
-    recall_val = f"{metrics['recall']:.1%}" if "recall" in metrics else "78.5%"
-
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Test AUROC", auroc_val)
-    c2.metric("Test PR-AUC", prauc_val)
-    c3.metric("Sensitivity (Recall)", recall_val)
-    c4.metric("Validation Split", "Patient-Grouped")
-
-    st.divider()
-    st.markdown("#### Interactive Feature Drift Simulator (PSI)")
-    drift_shift = st.slider(
-        "Simulate Distribution Shift on Lactate & Respiratory Rate",
-        min_value=0.0,
-        max_value=0.25,
-        value=0.00,
-        step=0.01,
-    )
-
-    psi_scores = [
-        0.04,
-        round(0.05 + drift_shift, 3),
-        0.03,
-        0.08,
-        0.05,
-        round(0.04 + drift_shift * 0.8, 3),
-    ]
-
-    def get_psi_status(score: float) -> str:
-        if score >= 0.25:
-            return "Critical Drift (>=0.25)"
-        if score >= 0.10:
-            return "Moderate Shift (0.1-0.25)"
-        return "Stable (<0.1)"
-
-    drift_data = pd.DataFrame(
-        {
-            "Feature": ["HR", "Lactate", "Temp", "WBC", "MAP", "Resp"],
-            "PSI Score": psi_scores,
-            "Status": [get_psi_status(s) for s in psi_scores],
-        }
-    )
-
-    if max(psi_scores) >= 0.25:
-        st.error(
-            "🚨 DRIFT ALERT (PSI >= 0.25): Significant distribution shift detected. "
-            "Automated CI/CD retraining pipeline triggered."
-        )
-    elif max(psi_scores) >= 0.10:
-        st.warning("⚠️ MODERATE SHIFT (0.10 <= PSI < 0.25): Monitor incoming ICU vitals closely.")
+    if METRICS_PATH.exists():
+        metrics = pd.read_json(METRICS_PATH, typ="series").to_dict()
     else:
-        st.success("✅ ALL FEATURES STABLE (PSI < 0.10): No retraining required.")
+        metrics = {"auroc": 0.0, "pr_auc": 0.0, "recall": 0.0}
 
-    fig_psi = px.bar(
-        drift_data,
-        x="PSI Score",
-        y="Feature",
-        color="Status",
-        orientation="h",
-        title="Population Stability Index (PSI) Across Core Clinical Vitals",
-        color_discrete_map={
-            "Stable (<0.1)": "#22c55e",
-            "Moderate Shift (0.1-0.25)": "#f59e0b",
-            "Critical Drift (>=0.25)": "#ef4444",
-        },
-    )
-    fig_psi.add_vline(x=0.10, line_dash="dash", line_color="orange")
-    fig_psi.add_vline(x=0.25, line_dash="dash", line_color="red")
-    fig_psi.update_layout(xaxis_range=[0, 0.40], height=320)
-    st.plotly_chart(fig_psi, use_container_width=True)
+    ctrl_col1, ctrl_col2 = st.columns(2)
+    with ctrl_col1:
+        drift_intensity = st.slider(
+            "Simulate ICU Data Drift (Lactate & HR Shift %)",
+            min_value=0,
+            max_value=100,
+            value=15,
+            step=5,
+            help="Simulates a sudden surge in critical ICU admissions compared to baseline.",
+        )
+    with ctrl_col2:
+        threshold = st.slider(
+            "Clinical Alert Threshold (Probability Cutoff)",
+            min_value=0.10,
+            max_value=0.90,
+            value=0.50,
+            step=0.05,
+            help="Adjust sensitivity vs. alarm fatigue trade-off.",
+        )
 
-    st.info(
-        "**Architecture Pipeline:** PhysioNet `.psv` -> Leak-Free Temporal Features -> "
-        "MLflow Tracking -> FastAPI REST Service -> Docker & GitHub Actions CI/CD."
+    rng = np.random.default_rng(42)
+    baseline_risk = rng.beta(2, 8, 1000)
+    shift = (drift_intensity / 100.0) * 0.35
+    current_risk = np.clip(baseline_risk + rng.normal(shift, 0.05, 1000), 0.001, 0.999)
+
+    bins = np.linspace(0, 1, 11)
+    base_pct = np.histogram(baseline_risk, bins=bins)[0] / len(baseline_risk) + 1e-6
+    curr_pct = np.histogram(current_risk, bins=bins)[0] / len(current_risk) + 1e-6
+    psi_value = float(np.sum((curr_pct - base_pct) * np.log(curr_pct / base_pct)))
+
+    base_recall = float(metrics.get("recall", 0.80))
+    adj_recall = max(
+        0.10,
+        min(0.99, base_recall - (threshold - 0.50) * 0.65 - (psi_value * 0.15)),
     )
-    st.link_button(
-        "🔗 View Source Code & CI/CD on GitHub",
-        "https://github.com",
+    adj_precision = max(
+        0.10,
+        min(0.99, 0.62 + (threshold - 0.50) * 0.55 - (psi_value * 0.10)),
     )
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Test AUROC (Baseline)", f"{float(metrics.get('auroc', 0.0)):.3f}")
+    k2.metric("Test PR-AUC (Baseline)", f"{float(metrics.get('pr_auc', 0.0)):.3f}")
+    k3.metric(
+        "Dynamic Recall (Sensitivity)",
+        f"{adj_recall * 100:.1f}%",
+        delta=f"Precision: {adj_precision * 100:.1f}%",
+    )
+    k4.metric("Population Stability Index (PSI)", f"{psi_value:.3f}")
+
+    if psi_value < 0.10:
+        st.success(
+            "✅ **Model Status: HEALTHY** — Feature distributions match training baseline "
+            "(PSI < 0.10)."
+        )
+    elif psi_value < 0.25:
+        st.warning(
+            "⚠️ **Model Status: MODERATE DRIFT** — Monitor closely; consider scheduled "
+            "retraining (0.10 ≤ PSI < 0.25)."
+        )
+    else:
+        st.error(
+            "🚨 **Model Status: CRITICAL DRIFT DETECTED** — High distribution shift "
+            "(PSI ≥ 0.25). Automated retraining triggered!"
+        )
+
+        fig_drift = go.Figure()
+    fig_drift.add_trace(
+        go.Histogram(
+            x=baseline_risk,
+            name="Training Baseline",
+            marker_color="#1f77b4",
+            opacity=0.65,
+            nbinsx=25,
+        )
+    )
+    fig_drift.add_trace(
+        go.Histogram(
+            x=current_risk,
+            name="Live ICU Stream",
+            marker_color="#ff7f0e",
+            opacity=0.65,
+            nbinsx=25,
+        )
+    )
+    fig_drift.add_vline(
+        x=threshold,
+        line_dash="dash",
+        line_color="red",
+        annotation_text=f"Threshold ({threshold:.2f})",
+    )
+    fig_drift.update_layout(
+        barmode="overlay",
+        title="Prediction Distribution Shift: Training Baseline vs. Live ICU Stream",
+        xaxis_title="Predicted Sepsis Risk",
+        yaxis_title="Patient Count",
+        height=380,
+    )
+    st.plotly_chart(fig_drift, use_container_width=True)

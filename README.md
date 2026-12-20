@@ -5,20 +5,6 @@
 
 ## Live Demo
 🔴 🚀 **[Live Demo (Streamlit App)](assets/demo.gif)**
-
-## 🖥️ Interactive Streamlit Dashboard
-
-The deployed application provides three dedicated views for clinicians and technical reviewers:
-
-1. **Interactive Patient Simulator:** Adjust real-time ICU vitals and lab values (`HR`, `MAP`, `Lactate`, `WBC`, `Temp`) to observe live sepsis probability updates and **SHAP** feature explanations.
-2. **PhysioNet `.psv` Trajectory Analyzer:** Select from curated sepsis/non-sepsis ICU patient records or upload a custom `.psv` file to inspect hourly risk trajectories (`ICULOS`) and peak-risk SHAP drivers.
-3. **MLOps & Drift Monitoring View:** Inspect patient-grouped evaluation metrics (**AUROC**, **PR-AUC**, **Sensitivity**) and simulate covariate shift using **Population Stability Index (PSI)** thresholds.
-
-### Run Locally
-```bash
-streamlit run app/streamlit_app.py
-```
-
 🔴 **Streamlit App:** [Test the App](https://g5ybnbb8esyqzoe7jrwwcs.streamlit.app/)
 💻 **GitHub Repository:** [View Source Code](https://github.com/BataSocko/sepsis-early-warning-mlops)
 
