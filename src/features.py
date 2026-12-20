@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
-from config import LAB_COLS, PATIENT_ID_COL, VITAL_COLS
+
+from src.config import LAB_COLS, PATIENT_ID_COL, VITAL_COLS
 
 
 def build_features(df: pd.DataFrame, is_single_patient: bool = False) -> pd.DataFrame:
