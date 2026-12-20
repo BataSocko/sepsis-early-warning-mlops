@@ -388,7 +388,7 @@ with tab3:
             "(PSI ≥ 0.25). Automated retraining triggered!"
         )
 
-        fig_drift = go.Figure()
+    fig_drift = go.Figure()
     fig_drift.add_trace(
         go.Histogram(
             x=baseline_risk,
