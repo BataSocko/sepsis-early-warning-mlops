@@ -1,7 +1,10 @@
+import json
+
 import joblib
 import lightgbm as lgb
 import mlflow
 import mlflow.lightgbm
+import pandas as pd
 from config import (
     EXPERIMENT_NAME,
     FEATURES_PATH,
@@ -15,9 +18,7 @@ from config import (
 from data_loader import load_all_psv_data
 from evaluate import evaluate_predictions
 from features import build_features
-from sklearn.model_selection import (
-    GroupShuffleSplit,
-)
+from sklearn.model_selection import GroupShuffleSplit
 
 
 def train_pipeline() -> dict[str, float]:
@@ -65,7 +66,27 @@ def train_pipeline() -> dict[str, float]:
         joblib.dump(model, MODEL_PATH)
         joblib.dump(list(X_train.columns), FEATURES_PATH)
 
-        print("Training completed successfully! Clinical metrics on the test set:", metrics)
+        # Save dynamic metrics & test predictions for Streamlit monitoring
+        metrics_path = MODELS_DIR / "metrics.json"
+        with open(metrics_path, "w", encoding="utf-8") as f:
+            json.dump({k: float(v) for k, v in metrics.items()}, f, indent=2)
+
+        test_preds_df = pd.DataFrame(
+            {
+                "y_true": y_test,
+                "y_prob": y_prob,
+                "HR": raw_df.iloc[test_idx]["HR"].values if "HR" in raw_df.columns else 85.0,
+                "Lactate": raw_df.iloc[test_idx]["Lactate"].values
+                if "Lactate" in raw_df.columns
+                else 1.5,
+            }
+        )
+        test_preds_df.to_csv(MODELS_DIR / "test_predictions.csv", index=False)
+
+        print(
+            "Training completed successfully! Clinical metrics on the test set:",
+            metrics,
+        )
         return metrics
 
 
