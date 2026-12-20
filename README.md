@@ -30,6 +30,18 @@ An end-to-end, production-ready **Machine Learning & MLOps system** for early de
 7. **Automated Testing & CI/CD (`tests/`, `.github/workflows/ci.yml`):** Automated **Ruff** linting and **Pytest** suites verifying API contracts and proving zero future-to-past data leakage.
 8. **Containerization (`Dockerfile`, `docker-compose.yml`):** One-command multi-service deployment for both FastAPI and Streamlit.
 
+What’s inside the live interactive dashboard:
+🎛️ Tab 1 – Interactive Patient Simulator: Adjust heart rate, lactate, MAP, WBC, and temperature in real time to see instant risk probabilities and SHAP feature attributions.
+📂 Tab 2 – PhysioNet .psv Time-Series Analyzer: Upload or test real ICU patient stays to visualize hour-by-hour sepsis trajectories and peak-risk clinical drivers.
+📡 Tab 3 – MLOps & Drift Monitoring: Simulate ICU population shifts with live Population Stability Index (PSI) tracking, dynamic threshold tuning (Sensitivity vs. Alarm Fatigue), and baseline evaluation metrics (AUROC & PR-AUC).
+
+Tech Stack & Engineering Practices:
+✅ Model & XAI: LightGBM + SHAP
+✅ Leakage Prevention: Patient-grouped splits & causal rolling features verified by pytest
+✅ Tracking & Serving: MLflow + FastAPI + Docker Compose
+✅ CI/CD & Code Quality: Automated testing & linting with GitHub Actions + Ruff
+
+
 --------------
 
 ## 🚀 Quickstart (Local & Docker)
