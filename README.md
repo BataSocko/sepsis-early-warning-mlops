@@ -36,7 +36,7 @@ An end-to-end, production-ready **Machine Learning & MLOps system** for early de
 * 📂 **Tab 2 – PhysioNet `.psv` Time-Series Analyzer:** Upload custom records or test curated ICU patient stays to visualize hour-by-hour sepsis trajectories and peak-risk clinical drivers.
 * 📡 **Tab 3 – MLOps & Drift Monitoring:** Simulate ICU population shifts with live **Population Stability Index (PSI)** tracking, dynamic threshold tuning (*Sensitivity vs. Alarm Fatigue*), and baseline evaluation metrics (**AUROC** & **PR-AUC**).
 
----
+---------------
 
 ## 🛠️ Tech Stack & Engineering Practices
 
@@ -47,13 +47,22 @@ An end-to-end, production-ready **Machine Learning & MLOps system** for early de
 
 
 
---------------
+---------------
+
 
 ## 🚀 Quickstart (Local & Docker)
 
 ### Option 1: Docker Compose (Recommended)
+
+Pre-built images are available on [Docker Hub](https://docker.com).
+
+
+To clone and run locally with Docker Compose:
 ```bash
+git clone https://github.com/BataSocko/sepsis-early-warning-mlops.git
+cd sepsis-early-warning-mlops
 docker compose up --build
+
 ```
 - **Streamlit UI:** `http://localhost:8501`
 - **FastAPI Swagger Docs:** `http://localhost:8000/docs`
