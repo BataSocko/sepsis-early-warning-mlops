@@ -16,6 +16,7 @@ Thumbs.db
 .coverage
 htmlcov/
 mlruns/
+mlruns.db/
 mlflow.db
 data/*
 !data/sample_for_streamlit/
