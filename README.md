@@ -1,6 +1,6 @@
 # ICU Sepsis Early Warning System
 
-An end-to-end machine learning pipeline for early detection of sepsis in Intensive Care Unit (ICU) patients, modeled after the PhysioNet Computing in Cardiology Challenge 2019 (`.psv` time-series clinical records).
+Machine learning system for early sepsis detection in ICU patients using hourly clinical time-series data (.psv), built on the PhysioNet 2019 Challenge dataset.
 
 **Live Demo:** [Streamlit App](https://g5ybnbb8esyqzoe7jrwwcs.streamlit.app/)  
 **Source Code:** [GitHub Repository](https://github.com/BataSocko/sepsis-early-warning-mlops)  
