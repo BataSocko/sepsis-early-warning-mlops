@@ -179,29 +179,52 @@ with tab1:
         platelets = st.slider("Platelets", 20, 500, 135)
         age = st.slider("Age (years)", 18, 95, 68)
 
-    manual_df = pd.DataFrame(
-        [
-            {
-                "HR": float(hr),
-                "O2Sat": float(o2sat),
-                "Temp": float(temp),
-                "SBP": float(sbp),
-                "MAP": float(map_val),
-                "DBP": float(dbp),
-                "Resp": float(resp),
-                "Lactate": float(lactate),
-                "WBC": float(wbc),
-                "Creatinine": 1.3,
-                "Platelets": float(platelets),
-                "Age": float(age),
-                "Gender": 1.0,
-                "ICULOS": float(iculos),
-            }
-        ]
-    )
+    n_steps = min(6, max(2, int(iculos)))
+    start_iculos = max(1, int(iculos) - n_steps + 1)
+
+    baseline = {
+        "HR": 78.0,
+        "O2Sat": 98.0,
+        "Temp": 36.8,
+        "SBP": 122.0,
+        "MAP": 88.0,
+        "DBP": 72.0,
+        "Resp": 16.0,
+        "Lactate": 1.1,
+        "WBC": 8.5,
+        "Creatinine": 0.9,
+        "Platelets": 240.0,
+        "Age": float(age),
+        "Gender": 1.0,
+    }
+
+    current = {
+        "HR": float(hr),
+        "O2Sat": float(o2sat),
+        "Temp": float(temp),
+        "SBP": float(sbp),
+        "MAP": float(map_val),
+        "DBP": float(dbp),
+        "Resp": float(resp),
+        "Lactate": float(lactate),
+        "WBC": float(wbc),
+        "Creatinine": 1.4 if lactate > 2.0 else 1.0,
+        "Platelets": float(platelets),
+        "Age": float(age),
+        "Gender": 1.0,
+    }
+
+    rows = []
+    for i in range(n_steps):
+        alpha = i / (n_steps - 1)
+        row = {k: round(baseline[k] + alpha * (current[k] - baseline[k]), 2) for k in current}
+        row["ICULOS"] = float(start_iculos + i)
+        rows.append(row)
+
+    manual_df = pd.DataFrame(rows)
 
     raw_manual_features = build_features(prepare_raw_patient_df(manual_df))
-    x_manual = align_features(raw_manual_features, feature_names)
+    x_manual = align_features(raw_manual_features, feature_names).iloc[[-1]]
     prob = float(model.predict_proba(x_manual)[0, 1])
 
     st.divider()
