@@ -134,8 +134,8 @@ def plot_shap_bar(explainer, x_row: pd.DataFrame, title: str) -> go.Figure:
     return fig
 
 
-st.title("🏥 ICU Sepsis Early Warning System")
-st.caption("End-to-End Clinical MLOps Pipeline | LightGBM + SHAP + Drift Monitoring")
+st.title("ICU Sepsis Risk Monitor")
+st.caption("Early detection and model drift tracking on PhysioNet hourly patient records")
 
 model, explainer, feature_names = load_model_and_explainer()
 if model is None:
@@ -147,9 +147,9 @@ if model is None:
 
 tab1, tab2, tab3 = st.tabs(
     [
-        "Interactive Patient Simulator (Manual Input)",
-        "Upload / Select PhysioNet .psv Patient Record",
-        "MLOps, Drift & Monitoring (Recruiter View)",
+        "Patient Simulator",
+        "Patient Record",
+        "MLOps, Drift & Monitoring",
     ]
 )
 
