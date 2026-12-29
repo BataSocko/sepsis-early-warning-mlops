@@ -156,44 +156,78 @@ tab1, tab2, tab3 = st.tabs(
 # =====================================================================
 # TAB 1: PATIENT SIMULATOR
 # =====================================================================
+# =====================================================================
+# TAB 1: PATIENT SIMULATOR
+# =====================================================================
 with tab1:
     st.subheader("Patient Simulator")
     col1, col2, col3 = st.columns(3)
 
     with col1:
-        hr = st.slider("Heart Rate (HR - bpm)", 40, 180, 118)
-        temp = st.slider("Temperature (°C)", 35.0, 41.5, 38.7, 0.1)
-        resp = st.slider("Respiration Rate (breaths/min)", 8, 45, 25)
-        o2sat = st.slider("Oxygen Saturation (O2Sat %)", 75, 100, 93)
+        hr = st.slider("Heart Rate (HR - bpm)", 40, 180, 78)
+        temp = st.slider("Temperature (°C)", 35.0, 41.5, 36.8, 0.1)
+        resp = st.slider("Respiration Rate (breaths/min)", 8, 45, 16)
+        o2sat = st.slider("Oxygen Saturation (O2Sat %)", 75, 100, 98)
 
     with col2:
-        sbp = st.slider("Systolic BP (SBP mmHg)", 60, 200, 92)
-        dbp = st.slider("Diastolic BP (DBP mmHg)", 30, 130, 58)
+        sbp = st.slider("Systolic BP (SBP mmHg)", 60, 200, 122)
+        dbp = st.slider("Diastolic BP (DBP mmHg)", 30, 130, 75)
         map_val = round((sbp + 2 * dbp) / 3.0, 1)
         st.metric("Calculated MAP (mmHg)", f"{map_val}")
-        iculos = st.slider("ICU Length of Stay (hours)", 1, 72, 18)
+        iculos = st.slider("ICU Length of Stay (hours)", 1, 72, 14)
 
     with col3:
-        lactate = st.slider("Lactate (mmol/L)", 0.5, 10.0, 3.4, 0.1)
-        wbc = st.slider("White Blood Cells (WBC)", 1.0, 35.0, 16.5, 0.5)
-        platelets = st.slider("Platelets", 20, 500, 135)
-        age = st.slider("Age (years)", 18, 95, 68)
+        lactate = st.slider("Lactate (mmol/L)", 0.5, 10.0, 1.1, 0.1)
+        wbc = st.slider("White Blood Cells (WBC)", 1.0, 35.0, 8.5, 0.5)
+        platelets = st.slider("Platelets", 20, 500, 240)
+        age = st.slider("Age (years)", 18, 95, 65)
 
-    n_steps = min(6, max(2, int(iculos)))
+    n_steps = min(12, max(2, int(iculos)))
     start_iculos = max(1, int(iculos) - n_steps + 1)
 
+    # Procena težine kliničke slike na osnovu odstupanja od normale
+    severity = (
+        max(0.0, (hr - 80) / 40.0)
+        + max(0.0, (lactate - 1.2) / 1.5)
+        + max(0.0, (120 - sbp) / 30.0)
+        + max(0.0, (temp - 37.0) / 1.5)
+        + max(0.0, (resp - 16) / 10.0)
+        + max(0.0, (wbc - 9.0) / 8.0)
+    )
+
     baseline = {
-        "HR": 78.0,
+        "HR": 75.0,
         "O2Sat": 98.0,
         "Temp": 36.8,
         "SBP": 122.0,
         "MAP": 88.0,
-        "DBP": 72.0,
+        "DBP": 74.0,
         "Resp": 16.0,
         "Lactate": 1.1,
         "WBC": 8.5,
         "Creatinine": 0.9,
         "Platelets": 240.0,
+        "BUN": 14.0,
+        "Bilirubin_total": 0.7,
+        "AST": 25.0,
+        "Glucose": 100.0,
+        "FiO2": 0.21,
+        "pH": 7.40,
+        "PaCO2": 40.0,
+        "Hgb": 13.5,
+        "Hct": 40.0,
+        "Potassium": 4.1,
+        "Calcium": 9.1,
+        "Magnesium": 2.0,
+        "Phosphate": 3.4,
+        "Chloride": 102.0,
+        "HCO3": 24.0,
+        "BaseExcess": 0.0,
+        "PTT": 29.0,
+        "Fibrinogen": 300.0,
+        "Unit1": 1.0,
+        "Unit2": 0.0,
+        "HospAdmTime": -2.0,
         "Age": float(age),
         "Gender": 1.0,
     }
@@ -208,8 +242,29 @@ with tab1:
         "Resp": float(resp),
         "Lactate": float(lactate),
         "WBC": float(wbc),
-        "Creatinine": 1.4 if lactate > 2.0 else 1.0,
+        "Creatinine": round(0.9 + severity * 0.45, 2),
         "Platelets": float(platelets),
+        "BUN": round(14.0 + severity * 8.0, 1),
+        "Bilirubin_total": round(0.7 + severity * 0.5, 2),
+        "AST": round(25.0 + severity * 25.0, 1),
+        "Glucose": round(100.0 + severity * 28.0, 1),
+        "FiO2": round(min(1.0, 0.21 + severity * 0.12), 2),
+        "pH": round(max(7.15, 7.40 - severity * 0.04), 2),
+        "PaCO2": round(max(25.0, 40.0 - severity * 2.5), 1),
+        "Hgb": round(max(8.0, 13.5 - severity * 0.7), 1),
+        "Hct": round(max(24.0, 40.0 - severity * 2.0), 1),
+        "Potassium": round(4.1 + severity * 0.25, 2),
+        "Calcium": round(max(7.2, 9.1 - severity * 0.3), 2),
+        "Magnesium": 2.0,
+        "Phosphate": 3.4,
+        "Chloride": 102.0,
+        "HCO3": round(max(14.0, 24.0 - severity * 2.2), 1),
+        "BaseExcess": round(-severity * 2.5, 1),
+        "PTT": round(29.0 + severity * 4.5, 1),
+        "Fibrinogen": round(300.0 + severity * 40.0, 1),
+        "Unit1": 1.0,
+        "Unit2": 0.0,
+        "HospAdmTime": -2.0,
         "Age": float(age),
         "Gender": 1.0,
     }
@@ -219,6 +274,7 @@ with tab1:
         alpha = i / (n_steps - 1)
         row = {k: round(baseline[k] + alpha * (current[k] - baseline[k]), 2) for k in current}
         row["ICULOS"] = float(start_iculos + i)
+        row["Patient_ID"] = "sim_patient_1"
         rows.append(row)
 
     manual_df = pd.DataFrame(rows)
