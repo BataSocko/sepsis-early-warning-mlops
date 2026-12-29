@@ -156,9 +156,7 @@ tab1, tab2, tab3 = st.tabs(
 # =====================================================================
 # TAB 1: PATIENT SIMULATOR
 # =====================================================================
-# =====================================================================
-# TAB 1: PATIENT SIMULATOR
-# =====================================================================
+
 with tab1:
     st.subheader("Patient Simulator")
     col1, col2, col3 = st.columns(3)
@@ -185,14 +183,13 @@ with tab1:
     n_steps = min(12, max(2, int(iculos)))
     start_iculos = max(1, int(iculos) - n_steps + 1)
 
-    # Procena težine kliničke slike na osnovu odstupanja od normale
     severity = (
-        max(0.0, (hr - 80) / 40.0)
-        + max(0.0, (lactate - 1.2) / 1.5)
-        + max(0.0, (120 - sbp) / 30.0)
-        + max(0.0, (temp - 37.0) / 1.5)
-        + max(0.0, (resp - 16) / 10.0)
-        + max(0.0, (wbc - 9.0) / 8.0)
+        max(0.0, (hr - 80) / 22.0)
+        + max(0.0, (lactate - 1.2) / 1.0)
+        + max(0.0, (120 - sbp) / 18.0)
+        + max(0.0, (temp - 37.0) / 1.2)
+        + max(0.0, (resp - 16) / 8.0)
+        + max(0.0, (wbc - 9.0) / 6.0)
     )
 
     baseline = {
@@ -214,6 +211,8 @@ with tab1:
         "FiO2": 0.21,
         "pH": 7.40,
         "PaCO2": 40.0,
+        "SaO2": 98.0,
+        "TroponinI": 0.01,
         "Hgb": 13.5,
         "Hct": 40.0,
         "Potassium": 4.1,
@@ -242,26 +241,28 @@ with tab1:
         "Resp": float(resp),
         "Lactate": float(lactate),
         "WBC": float(wbc),
-        "Creatinine": round(0.9 + severity * 0.45, 2),
+        "Creatinine": round(0.9 + severity * 0.65, 2),
         "Platelets": float(platelets),
-        "BUN": round(14.0 + severity * 8.0, 1),
-        "Bilirubin_total": round(0.7 + severity * 0.5, 2),
-        "AST": round(25.0 + severity * 25.0, 1),
-        "Glucose": round(100.0 + severity * 28.0, 1),
-        "FiO2": round(min(1.0, 0.21 + severity * 0.12), 2),
-        "pH": round(max(7.15, 7.40 - severity * 0.04), 2),
-        "PaCO2": round(max(25.0, 40.0 - severity * 2.5), 1),
-        "Hgb": round(max(8.0, 13.5 - severity * 0.7), 1),
-        "Hct": round(max(24.0, 40.0 - severity * 2.0), 1),
-        "Potassium": round(4.1 + severity * 0.25, 2),
-        "Calcium": round(max(7.2, 9.1 - severity * 0.3), 2),
+        "BUN": round(14.0 + severity * 10.0, 1),
+        "Bilirubin_total": round(0.7 + severity * 0.65, 2),
+        "AST": round(25.0 + severity * 30.0, 1),
+        "Glucose": round(100.0 + severity * 32.0, 1),
+        "FiO2": round(min(1.0, 0.21 + severity * 0.15), 2),
+        "pH": round(max(7.15, 7.40 - severity * 0.05), 2),
+        "PaCO2": round(max(25.0, 40.0 - severity * 3.0), 1),
+        "SaO2": round(max(85.0, 98.0 - severity * 1.5), 1),
+        "TroponinI": round(0.01 + severity * 0.08, 3),
+        "Hgb": round(max(8.0, 13.5 - severity * 0.8), 1),
+        "Hct": round(max(24.0, 40.0 - severity * 2.5), 1),
+        "Potassium": round(4.1 + severity * 0.3, 2),
+        "Calcium": round(max(7.2, 9.1 - severity * 0.35), 2),
         "Magnesium": 2.0,
         "Phosphate": 3.4,
         "Chloride": 102.0,
-        "HCO3": round(max(14.0, 24.0 - severity * 2.2), 1),
-        "BaseExcess": round(-severity * 2.5, 1),
-        "PTT": round(29.0 + severity * 4.5, 1),
-        "Fibrinogen": round(300.0 + severity * 40.0, 1),
+        "HCO3": round(max(14.0, 24.0 - severity * 2.5), 1),
+        "BaseExcess": round(-severity * 3.0, 1),
+        "PTT": round(29.0 + severity * 5.0, 1),
+        "Fibrinogen": round(300.0 + severity * 45.0, 1),
         "Unit1": 1.0,
         "Unit2": 0.0,
         "HospAdmTime": -2.0,
@@ -288,9 +289,9 @@ with tab1:
 
     with res_col1:
         st.metric("Predicted Sepsis Risk", f"{prob * 100:.1f}%")
-        if prob >= 0.5:
+        if prob >= 0.45:
             st.error("🚨 HIGH SEPSIS ALERT: Immediate clinical evaluation recommended.")
-        elif prob >= 0.3:
+        elif prob >= 0.12:
             st.warning("⚠️ MODERATE RISK: Increase monitoring frequency.")
         else:
             st.success("✅ LOW RISK: Vital trends within stable bounds.")
@@ -298,6 +299,7 @@ with tab1:
     with res_col2:
         fig_shap = plot_shap_bar(explainer, x_manual, "SHAP Feature Impact on Current Prediction")
         st.plotly_chart(fig_shap, use_container_width=True)
+
 
 # =====================================================================
 # TAB 2: PATIENT RECORD
