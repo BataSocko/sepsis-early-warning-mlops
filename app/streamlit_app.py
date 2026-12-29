@@ -158,7 +158,7 @@ tab1, tab2, tab3 = st.tabs(
 )
 
 # =====================================================================
-# TAB 1: INTERACTIVE PATIENT SIMULATOR (MANUAL INPUT)
+# TAB 1: PATIENT SIMULATOR
 # =====================================================================
 with tab1:
     st.subheader("Interactive Patient Simulator")
@@ -225,7 +225,7 @@ with tab1:
         st.plotly_chart(fig_shap, use_container_width=True)
 
 # =====================================================================
-# TAB 2: UPLOAD / SELECT PHYSIONET .PSV PATIENT RECORD
+# TAB 2: PATIENT RECORD
 # =====================================================================
 with tab2:
     st.subheader("Upload or Select PhysioNet .psv Patient Record")
@@ -309,7 +309,7 @@ with tab2:
         st.plotly_chart(fig_peak_shap, use_container_width=True)
 
 # =====================================================================
-# TAB 3: MLOPS, DRIFT & MONITORING (RECRUITER VIEW)
+# TAB 3: MLOPS, DRIFT & MONITORING
 # =====================================================================
 with tab3:
     st.subheader("📡 Production MLOps, Data Drift (PSI) & Model Monitoring")
