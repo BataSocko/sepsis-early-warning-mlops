@@ -72,7 +72,6 @@ PHYSIONET_RAW_COLS = [
 
 @st.cache_resource
 def load_model_and_explainer():
-    """Load the trained LightGBM model, feature list, and SHAP TreeExplainer."""
     if not MODEL_PATH.exists():
         return None, None, None
     artifact = joblib.load(MODEL_PATH)
@@ -88,7 +87,6 @@ def load_model_and_explainer():
 
 
 def prepare_raw_patient_df(df: pd.DataFrame) -> pd.DataFrame:
-    """Add missing PhysioNet raw columns and Patient_ID before build_features."""
     prepared = df.copy()
     if "Patient_ID" not in prepared.columns:
         prepared["Patient_ID"] = "sim_patient_1"
@@ -99,7 +97,6 @@ def prepare_raw_patient_df(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def align_features(df: pd.DataFrame, feature_names: list[str] | None) -> pd.DataFrame:
-    """Ensure DataFrame contains all expected model columns in exact order."""
     if not feature_names:
         return df
     aligned = df.copy()
@@ -110,7 +107,6 @@ def align_features(df: pd.DataFrame, feature_names: list[str] | None) -> pd.Data
 
 
 def plot_shap_bar(explainer, x_row: pd.DataFrame, title: str) -> go.Figure:
-    """Build horizontal bar chart of top 10 SHAP feature contributions."""
     shap_values = explainer.shap_values(x_row)
     sv = shap_values[1][0] if isinstance(shap_values, list) else shap_values[0]
 
@@ -161,7 +157,7 @@ tab1, tab2, tab3 = st.tabs(
 # TAB 1: PATIENT SIMULATOR
 # =====================================================================
 with tab1:
-    st.subheader("Interactive Patient Simulator")
+    st.subheader("Patient Simulator")
     col1, col2, col3 = st.columns(3)
 
     with col1:
@@ -228,7 +224,7 @@ with tab1:
 # TAB 2: PATIENT RECORD
 # =====================================================================
 with tab2:
-    st.subheader("Upload or Select PhysioNet .psv Patient Record")
+    st.subheader("Patient Record")
 
     sample_files = sorted(SAMPLE_DIR.glob("*.psv")) if SAMPLE_DIR.exists() else []
     sample_map = {f.name: f for f in sample_files}
@@ -312,7 +308,7 @@ with tab2:
 # TAB 3: MLOPS, DRIFT & MONITORING
 # =====================================================================
 with tab3:
-    st.subheader("📡 Production MLOps, Data Drift (PSI) & Model Monitoring")
+    st.subheader("MLOps, Drift & Monitoring")
     st.markdown(
         "Simulate real-world ICU distribution shifts and adjust clinical alert "
         "thresholds to inspect how model reliability behaves in production."
