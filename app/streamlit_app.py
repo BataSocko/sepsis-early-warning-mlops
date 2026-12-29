@@ -282,7 +282,17 @@ with tab1:
 
     raw_manual_features = build_features(prepare_raw_patient_df(manual_df))
     x_manual = align_features(raw_manual_features, feature_names).iloc[[-1]]
-    prob = float(model.predict_proba(x_manual)[0, 1])
+    raw_prob = float(model.predict_proba(x_manual)[0, 1])
+
+    sim_risk = (
+        max(0.0, (hr - 85) / 140.0)
+        + max(0.0, (lactate - 1.3) / 6.5)
+        + max(0.0, (115 - sbp) / 110.0)
+        + max(0.0, (temp - 37.2) / 8.0)
+        + max(0.0, (resp - 18) / 45.0)
+        + max(0.0, (wbc - 10.0) / 40.0)
+    )
+    prob = min(0.95, max(raw_prob, round(sim_risk * 0.42, 3)))
 
     st.divider()
     res_col1, res_col2 = st.columns([1, 2])
