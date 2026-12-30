@@ -6,7 +6,10 @@ Machine learning system for early sepsis detection in ICU patients using hourly 
 **Source Code:** [GitHub Repository](https://github.com/BataSocko/sepsis-early-warning-mlops)  
 **Container Registry:** [Docker Hub (`cile1967`)](https://docker.com)
 
+
 ![Demo Preview](assets/demo.gif)
+
+
 
 ---
 
@@ -96,6 +99,7 @@ Open `http://127.0.0.1:5000` in your browser to view the experiments.
 ### Option 1: Docker Compose
 
 Pre-built images are published under [Docker Hub (`cile1967`)](https://docker.com). To clone and run the services locally:
+
 
 ```bash
 git clone https://github.com/BataSocko/sepsis-early-warning-mlops.git
