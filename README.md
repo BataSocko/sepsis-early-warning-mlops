@@ -20,12 +20,12 @@ Machine learning system for early sepsis detection in ICU patients using hourly 
 
 1. **Data Ingestion (`src/data_loader.py`):** Loads pipe-separated PhysioNet `.psv` patient files and includes a synthetic clinical time-series generator as a fallback.
 2. **Leak-Free Feature Engineering (`src/features.py`):**
-   - Causal forward-filling (`ffill`) grouped by `PatientID` to prevent look-ahead leakage.
-   - Domain-specific clinical features: Shock Index (`HR / SBP`), Pulse Pressure, 6-hour rolling averages, and 3-hour physiological deltas.
-   - Patient-level train/test splitting via `GroupShuffleSplit` so individual patient records never overlap between sets.
+   • Causal forward-filling (`ffill`) grouped by `PatientID` to prevent look-ahead leakage.
+   • Domain-specific clinical features: Shock Index (`HR / SBP`), Pulse Pressure, 6-hour rolling averages, and 3-hour physiological deltas.
+   • Patient-level train/test splitting via `GroupShuffleSplit` so individual patient records never overlap between sets.
 3. **Experiment Tracking & Evaluation (`src/train.py`, `src/evaluate.py`):**
-   - Logs hyperparameters, model artifacts, and evaluation metrics to a local SQLite-backed MLflow store (`mlruns.db`).
-   - Evaluates models using metrics suited for imbalanced clinical data: `AUROC`, `PR-AUC`, `Sensitivity (Recall)`, `Precision (PPV)`, and `F1-Score`.
+   • Logs hyperparameters, model artifacts, and evaluation metrics to a local SQLite-backed MLflow store (`mlruns.db`).
+   • Evaluates models using metrics suited for imbalanced clinical data: `AUROC`, `PR-AUC`, `Sensitivity (Recall)`, `Precision (PPV)`, and `F1-Score`.
 4. **Model Explainability (`SHAP`):** Computes feature-level SHAP values for every prediction to show which vitals or lab results drive the risk score.
 5. **Inference API (`src/api.py`):** FastAPI service exposing `/health`, `/predict`, and `/predict-psv` endpoints.
 6. **Interactive Dashboard (`app/streamlit_app.py`):** Streamlit application supporting real-time vital sign simulation, `.psv` file uploads, and drift monitoring.
