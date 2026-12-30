@@ -7,11 +7,14 @@ Machine learning system for early sepsis detection in ICU patients using hourly 
 **Container Registry:** [Docker Hub (`cile1967`)](https://docker.com)
 
 
+---
+
+
 ![Demo Preview](assets/demo.gif)
 
 
-
 ---
+
 
 ## System Architecture
 
