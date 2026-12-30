@@ -25,5 +25,5 @@ models/*
 !models/*.joblib
 !models/metrics.json
 !models/test_predictions.csv
-data/
+
 
