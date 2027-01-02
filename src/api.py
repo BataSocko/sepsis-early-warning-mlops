@@ -73,7 +73,11 @@ def health_check():
 def predict_single(payload: PatientHourInput):
     model, feature_names, explainer = get_model_and_explainer()
     input_df = pd.DataFrame([payload.model_dump()])
-    X_feat = build_features(input_df, is_single_patient=True)[feature_names]
+    X_feat = build_features(input_df, is_single_patient=True)
+    for col in feature_names:
+        if col not in X_feat.columns:
+            X_feat[col] = 0.0
+    X_feat = X_feat[feature_names]
 
     prob = float(model.predict_proba(X_feat)[0, 1])
     risk_level = "HIGH" if prob >= 0.6 else ("MODERATE" if prob >= 0.35 else "LOW")
